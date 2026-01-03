@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Hagyományos óra – gyakorló (3 nehézség, magyarázó mód, 5 feladat)</title>
+  <title>Hagyományos óra – gyakorló (3 nehézség + napszak kapcsoló + magyarázat)</title>
   <style>
     :root{
       --bg:#0b1220;
@@ -89,6 +89,7 @@
       appearance:none;border:0;background:transparent;color:var(--muted);
       padding:8px 10px;cursor:pointer;font-weight:800;font-size:12px;
       letter-spacing:.2px;transition: background .2s ease, color .2s ease;
+      white-space:nowrap;
     }
     .seg button.active{
       color:var(--text);
@@ -236,15 +237,27 @@
         <div class="title">
           <h1>Hagyományos óra – gyakorló</h1>
           <p>Óra számlap: <b>csak 1–12</b>. Nehézség: <b>Ultrakönnyű</b> (szöveg: „fél öt”, „negyed hét”…), <b>Alap</b> (00/15/30/45 – HH:MM), <b>Nehéz</b> (0–59 – HH:MM). Feladatsor: <b>5 feladat</b>.</p>
+
           <div class="levelRow">
+            <!-- Difficulty -->
             <div class="seg" role="tablist" aria-label="Nehézség választó">
               <button id="lvlUltra" class="active" type="button" role="tab" aria-selected="true">0) ULTRA</button>
               <button id="lvlEasy" type="button" role="tab" aria-selected="false">1) ALAP</button>
               <button id="lvlHard" type="button" role="tab" aria-selected="false">2) NEHÉZ</button>
             </div>
+
+            <!-- Period (NEW) -->
+            <div class="seg" role="tablist" aria-label="🌓 Gyakorlás napszak szerint">
+              <button id="perMorning" class="active" type="button" role="tab" aria-selected="true">🌓 Délelőtt</button>
+              <button id="perAfternoon" type="button" role="tab" aria-selected="false">🌙 Délután</button>
+              <button id="perMixed" type="button" role="tab" aria-selected="false">🔀 Vegyes</button>
+            </div>
+
             <div class="pill" id="lvlHint">Ultra: szöveg (“fél öt”, “negyed hét”…), csak 00/15/30/45</div>
+            <div class="pill" id="perHint">Gyakorlás: <b>Délelőtt</b> (a magyarázat ezt fogja használni)</div>
           </div>
         </div>
+
         <div class="pill">Pont: <b id="scorePill">0</b> / <b>5</b></div>
       </div>
 
@@ -276,7 +289,7 @@
             </svg>
           </div>
         </div>
-        <div class="hint">Billentyűk: <b>A</b>, <b>B</b>, <b>C</b> • Szint: <b>0</b>/<b>1</b>/<b>2</b></div>
+        <div class="hint">Billentyűk: <b>A</b>, <b>B</b>, <b>C</b> • Szint: <b>0</b>/<b>1</b>/<b>2</b> • Napszak: <b>M</b>/<b>D</b>/<b>V</b> • Magyarázat: <b>H</b></div>
       </div>
 
       <div class="result" id="resultBox">
@@ -331,6 +344,13 @@
 
   // difficulty: ultra/easy/hard
   let difficulty = "ultra";
+
+  // practice period: "morning" | "afternoon" | "mixed"
+  let practicePeriod = "morning";
+
+  // per-task chosen period when mixed (stabil magyarázathoz)
+  let taskPeriod = "morning";
+
   let helpOn = false;
 
   const ticksG = document.getElementById('ticks');
@@ -361,6 +381,12 @@
   const lvlHint = document.getElementById('lvlHint');
   const miniRule = document.getElementById('miniRule');
 
+  // period buttons
+  const perMorningBtn = document.getElementById('perMorning');
+  const perAfternoonBtn = document.getElementById('perAfternoon');
+  const perMixedBtn = document.getElementById('perMixed');
+  const perHint = document.getElementById('perHint');
+
   // Explain elements
   const explainWrap = document.getElementById('explainWrap');
   const explainChip = document.getElementById('explainChip');
@@ -372,7 +398,7 @@
   let currentIndex = 1;
   let score = 0;
   let currentCorrect = null;       // minutes since midnight
-  let currentCorrectLabel = null;  // STABIL "betűs / opció" címke az adott feladathoz
+  let currentCorrectLabel = null;  // STABIL label az adott feladathoz (ULTRA betűs változat stabilizálása)
   let locked = false;
   let lastTimes = [];
 
@@ -433,13 +459,12 @@
     return [0, 15, 30, 45];
   }
 
-  // Spoken Hungarian time for ultra (00/15/30/45)
+  // --- ULTRA spoken ---
   function huSpokenTime(h24, m){
     let h12 = h24 % 12; if (h12 === 0) h12 = 12;
     let next = (h12 % 12) + 1;
 
     if (m === 0) {
-      // (marad a random változatosság, DE a feladaton belül stabilan elmentjük)
       const variants = [
         `${h12} óra`,
         `pontban ${h12} óra`,
@@ -459,27 +484,51 @@
     return `${h12} óra ${m} perc`;
   }
 
-  function randomTimeByDifficulty() {
-    const h = randInt(0, 23);
-    let m;
-    const allowed = allowedMinutesForLevel();
-    if (allowed) m = allowed[randInt(0, allowed.length - 1)];
-    else m = randInt(0, 59);
-    return toMinutes(h, m);
-  }
-
+  // label for answer (difficulty dependent)
   function labelForAnswer(totalMin){
     const {h, m} = fromMinutes(totalMin);
     if (difficulty === "ultra") return huSpokenTime(h, m);
     return fmtHHMM(h, m);
   }
 
-  // Ez adja a "betűs" sort a magyarázathoz (kérésed szerint az A/B/C logikáját használja ULTRA-nál)
+  // explain "betűvel" line:
+  // - ULTRA: same as the correct option label (stabil)
+  // - EASY/HARD: "H óra M perc" (érthető, nem HH:MM)
   function labelForExplainSpoken(totalMin){
     if (difficulty === "ultra") return currentCorrectLabel || labelForAnswer(totalMin);
-    // alap/nehéz: kérted "betűvel" – itt a jól érthető „H óra M perc” formát mutatjuk
     const {h, m} = fromMinutes(totalMin);
     return `${h} óra ${m} perc`;
+  }
+
+  // convert chosen 12h to 24h according to period
+  function pickHour24ByPeriod() {
+    // returns {h24, taskPeriod}
+    if (practicePeriod === "mixed") {
+      // choose per task
+      taskPeriod = (Math.random() < 0.5) ? "morning" : "afternoon";
+    } else {
+      taskPeriod = practicePeriod;
+    }
+
+    if (taskPeriod === "morning") {
+      // 0..11 (0 -> 12 on dial)
+      const h24 = randInt(0, 11);
+      return { h24, taskPeriod };
+    } else {
+      // afternoon: 12..23 (include 12 sometimes, otherwise 13..23)
+      const roll = Math.random();
+      const h24 = (roll < 0.12) ? 12 : randInt(13, 23);
+      return { h24, taskPeriod };
+    }
+  }
+
+  function randomTimeByDifficulty() {
+    const { h24 } = pickHour24ByPeriod();
+    let m;
+    const allowed = allowedMinutesForLevel();
+    if (allowed) m = allowed[randInt(0, allowed.length - 1)];
+    else m = randInt(0, 59);
+    return toMinutes(h24, m);
   }
 
   function makeOptions(correctMin) {
@@ -530,6 +579,20 @@
     return `Nagymutató: ${base} perc + még ${rest} perc = ${m} perc.`;
   }
 
+  function periodExplainLine(h24, m){
+    const h12 = (h24 % 12) || 12;
+
+    if (taskPeriod === "morning") {
+      return `3) Most 🌓 délelőtti gyakorlás van → marad ${h12} óra.`;
+    }
+
+    // afternoon (note: 12 stays 12)
+    if (h24 === 12) {
+      return `3) Most 🌙 délutáni gyakorlás van → 12 óra (dél) marad 12.`;
+    }
+    return `3) Most 🌙 délutáni gyakorlás van → ${h12} + 12 = ${h24}.`;
+  }
+
   function updateExplainPanel() {
     if (!helpOn || currentCorrect == null) return;
 
@@ -539,11 +602,9 @@
 
     ex1.textContent = `1) Perc: ${minuteExplain(m)}`;
     ex2.textContent = `2) Óra: a kismutató ${between}.`;
-    ex3.textContent = (h >= 13)
-      ? `3) Délután: ${h12} + 12 = ${h} → ezért ${h} óra.`
-      : `3) Délelőtt: nincs +12 (marad ${h} óra).`;
+    ex3.textContent = periodExplainLine(h, m);
 
-    const spokenLine = labelForExplainSpoken(currentCorrect); // <-- EZ az új "betűvel" sor
+    const spokenLine = labelForExplainSpoken(currentCorrect);
     ex4.innerHTML = `
       ✅ Eredmény: <b>${h} óra ${m} perc</b> (${fmtHHMM(h,m)})<br>
       📝 Betűvel: <b>${spokenLine}</b>
@@ -579,7 +640,11 @@
     }).join(' • ');
 
     const diffName = (difficulty === "ultra") ? "Ultrakönnyű" : (difficulty === "easy") ? "Alap" : "Nehéz";
-    resultText.textContent = `Nehézség: ${diffName} • ${lines}`;
+    const perName =
+      (practicePeriod === "morning") ? "Délelőtt" :
+      (practicePeriod === "afternoon") ? "Délután" : "Vegyes";
+
+    resultText.textContent = `Nehézség: ${diffName} • Gyakorlás: ${perName} • ${lines}`;
   }
 
   function hideResult() {
@@ -610,23 +675,42 @@
     miniRule.textContent = txt;
   }
 
+  function updatePeriodUI() {
+    const isM = practicePeriod === "morning";
+    const isA = practicePeriod === "afternoon";
+    const isX = practicePeriod === "mixed";
+
+    perMorningBtn.classList.toggle('active', isM);
+    perAfternoonBtn.classList.toggle('active', isA);
+    perMixedBtn.classList.toggle('active', isX);
+
+    perMorningBtn.setAttribute('aria-selected', isM ? 'true' : 'false');
+    perAfternoonBtn.setAttribute('aria-selected', isA ? 'true' : 'false');
+    perMixedBtn.setAttribute('aria-selected', isX ? 'true' : 'false');
+
+    const label = isM ? 'Délelőtt' : isA ? 'Délután' : 'Vegyes';
+    perHint.innerHTML = `Gyakorlás: <b>${label}</b> (a magyarázat ezt fogja használni)`;
+  }
+
   function renderQuestion() {
     locked = false;
     note.textContent = '';
     answersBox.innerHTML = '';
 
     currentCorrect = randomTimeByDifficulty();
-    currentCorrectLabel = labelForAnswer(currentCorrect); // <-- STABIL címke a feladatra (ez kell a magyarázat "betűvel" sorhoz)
+
+    // stabil correct label for ULTRA (avoid random variant switching)
+    currentCorrectLabel = labelForAnswer(currentCorrect);
+
     setClockTo(currentCorrect);
 
-    // update explanation content if it is enabled
+    // update explanation content if enabled
     updateExplainPanel();
 
     const options = makeOptions(currentCorrect);
     const labels = ['A', 'B', 'C'];
 
-    // ULTRA: random mixing -> néha egy NEM helyes opció "2 óra 15 perc" lesz
-    // A helyes opció mindig "betűs" (pl. fél öt), és STABIL ugyanaz, mint a magyarázatban.
+    // ULTRA: random mixing -> sometimes one NON-correct option shows numeric "2 óra 15 perc"
     const mixNumeric = (difficulty === "ultra" && Math.random() < 0.45);
     const mixIndex = mixNumeric ? randInt(0, 2) : -1;
 
@@ -639,14 +723,14 @@
 
       let labelText = labelForAnswer(optMin);
 
-      // garantáljuk, hogy a helyes opció ugyanaz a szöveg legyen, mint a magyarázat "Betűvel" sora
+      // guarantee correct option label = stable label (for Ultra variants)
       if (optMin === currentCorrect) {
         labelText = currentCorrectLabel;
       }
 
       if (difficulty === "ultra" && i === mixIndex && optMin !== currentCorrect) {
         const {h, m} = fromMinutes(optMin);
-        labelText = huNumericWords12(h, m); // "2 óra 15 perc"
+        labelText = huNumericWords12(h, m);
       }
 
       btn.innerHTML = `<span><b>${labels[i]}.</b> ${labelText}</span><span class="kbd">${labels[i]}</span>`;
@@ -671,7 +755,6 @@
       b.disabled = true;
     });
 
-    // helyes címke STABIL legyen (ne generáljon új random változatot)
     const correctLabel = currentCorrectLabel ?? labelForAnswer(currentCorrect);
 
     if (correct) {
@@ -721,13 +804,25 @@
     restart();
   }
 
-  // keyboard shortcuts: A/B/C + 0/1/2 + H (help)
+  function setPeriod(newPeriod) {
+    practicePeriod = newPeriod;
+    updatePeriodUI();
+    restart();
+  }
+
+  // keyboard shortcuts:
+  // A/B/C answer, 0/1/2 difficulty, H help, M morning, D afternoon, V mixed
   function onKey(e) {
     const key = (e.key || '').toUpperCase();
+
     if (key === '0') { setDifficulty('ultra'); return; }
     if (key === '1') { setDifficulty('easy'); return; }
     if (key === '2') { setDifficulty('hard'); return; }
     if (key === 'H') { setHelp(!helpOn); return; }
+
+    if (key === 'M') { setPeriod('morning'); return; }
+    if (key === 'D') { setPeriod('afternoon'); return; }
+    if (key === 'V') { setPeriod('mixed'); return; }
 
     if (resultBox.style.display === 'block') return;
     if (!['A','B','C'].includes(key)) return;
@@ -740,10 +835,12 @@
   // init
   buildFace();
   updateDifficultyUI();
+  updatePeriodUI();
   setHelp(false);
   renderQuestion();
 
   window.addEventListener('keydown', onKey);
+
   skipBtn.addEventListener('click', rerollSame);
   restartBtn.addEventListener('click', restart);
   helpBtn.addEventListener('click', () => setHelp(!helpOn));
@@ -751,6 +848,10 @@
   lvlUltraBtn.addEventListener('click', () => setDifficulty('ultra'));
   lvlEasyBtn.addEventListener('click', () => setDifficulty('easy'));
   lvlHardBtn.addEventListener('click', () => setDifficulty('hard'));
+
+  perMorningBtn.addEventListener('click', () => setPeriod('morning'));
+  perAfternoonBtn.addEventListener('click', () => setPeriod('afternoon'));
+  perMixedBtn.addEventListener('click', () => setPeriod('mixed'));
 })();
 </script>
 </body>
