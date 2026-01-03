@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Hagyományos óra gyakorló (3 nehézség, 5 feladat)</title>
+  <title>Hagyományos óra – gyakorló (3 nehézség, magyarázó mód, 5 feladat)</title>
   <style>
     :root{
       --bg:#0b1220;
@@ -22,6 +22,9 @@
       --handHour: rgba(233,240,255,.92);
       --handMin: rgba(110,231,255,.95);
       --handShadow: rgba(0,0,0,.45);
+
+      --panel: rgba(0,0,0,.18);
+      --panelBorder: rgba(255,255,255,.08);
     }
     *{box-sizing:border-box}
     body{
@@ -161,6 +164,7 @@
     .btn.ok{border-color: rgba(52,211,153,.6);background: rgba(52,211,153,.10)}
     .btn.bad{border-color: rgba(251,113,133,.6);background: rgba(251,113,133,.10)}
     .note{min-height:22px;font-size:13px;color:var(--muted)}
+
     .footerRow{
       display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;
       margin-top:2px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px
@@ -180,22 +184,65 @@
     .result{display:none;padding:18px;border-top:1px solid rgba(255,255,255,.08);background: rgba(0,0,0,.12)}
     .result h2{margin:0 0 6px;font-size:18px}
     .result p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+
+    /* Explain panel */
+    .explainWrap{
+      border:1px solid var(--panelBorder);
+      background: var(--panel);
+      border-radius: 14px;
+      padding:12px;
+      display:none;
+    }
+    .explainWrap.visible{display:block}
+    .explainTitle{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:8px;
+    }
+    .explainTitle b{font-size:13px}
+    .explainList{
+      margin:0;
+      padding-left:18px;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.45;
+    }
+    .explainList li{margin:6px 0}
+    .explainResult{
+      margin-top:8px;
+      color:var(--text);
+      font-weight:800;
+      font-size:13px;
+      line-height:1.45;
+    }
+    .chip{
+      font-size:12px;
+      color:var(--muted);
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      padding:4px 8px;
+      border-radius:999px;
+      white-space:nowrap;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <!-- Left -->
     <div class="card">
       <div class="head">
         <div class="title">
           <h1>Hagyományos óra – gyakorló</h1>
-          <p>Óra számlap: <b>csak 1–12</b>. Nehézség: <b>Ultrakönnyű</b> (szöveg: „fél öt”, „negyed hét”…), <b>Alap</b> (00/15/30/45 – HH:MM), <b>Nehéz</b> (0–59 – HH:MM).</p>
+          <p>Óra számlap: <b>csak 1–12</b>. Nehézség: <b>Ultrakönnyű</b> (szöveg: „fél öt”, „negyed hét”…), <b>Alap</b> (00/15/30/45 – HH:MM), <b>Nehéz</b> (0–59 – HH:MM). Feladatsor: <b>5 feladat</b>.</p>
           <div class="levelRow">
             <div class="seg" role="tablist" aria-label="Nehézség választó">
               <button id="lvlUltra" class="active" type="button" role="tab" aria-selected="true">0) ULTRA</button>
               <button id="lvlEasy" type="button" role="tab" aria-selected="false">1) ALAP</button>
               <button id="lvlHard" type="button" role="tab" aria-selected="false">2) NEHÉZ</button>
             </div>
-            <div class="pill" id="lvlHint">Ultra: egész / negyed / fél / háromnegyed (szöveges)</div>
+            <div class="pill" id="lvlHint">Ultra: szöveg (“fél öt”, “negyed hét”…), csak 00/15/30/45</div>
           </div>
         </div>
         <div class="pill">Pont: <b id="scorePill">0</b> / <b>5</b></div>
@@ -238,6 +285,7 @@
       </div>
     </div>
 
+    <!-- Right -->
     <div class="card">
       <div class="qCard">
         <div class="qTop">
@@ -251,9 +299,24 @@
         <div class="answers" id="answers"></div>
         <div class="note" id="note"></div>
 
+        <!-- Explain (toggle) -->
+        <div class="explainWrap" id="explainWrap">
+          <div class="explainTitle">
+            <b>📘 Magyarázat (lépésről lépésre)</b>
+            <span class="chip" id="explainChip">kikapcsolva</span>
+          </div>
+          <ol class="explainList">
+            <li id="ex1">—</li>
+            <li id="ex2">—</li>
+            <li id="ex3">—</li>
+          </ol>
+          <div class="explainResult" id="ex4">—</div>
+        </div>
+
         <div class="footerRow">
-          <div class="mini" id="miniRule">Ultra: „negyed / fél / háromnegyed / egész” (szöveges)</div>
+          <div class="mini" id="miniRule">Ultra: szöveg (“fél öt”, “negyed hét”…), csak 00/15/30/45</div>
           <div class="action">
+            <button class="ghost" id="helpBtn" type="button">Segítség / Magyarázat</button>
             <button class="ghost" id="skipBtn" type="button">Új idő (ugyanebben a feladatban)</button>
             <button class="primary" id="restartBtn" type="button">Újrakezdés</button>
           </div>
@@ -266,11 +329,9 @@
 (() => {
   const TOTAL = 5;
 
-  // difficulty:
-  // "ultra" => only 00/15/30/45 + answers are Hungarian text ("fél öt", "negyed hét"...), sometimes "X óra"
-  // "easy"  => only 00/15/30/45 + answers HH:MM
-  // "hard"  => minutes 0..59     + answers HH:MM
+  // difficulty: ultra/easy/hard
   let difficulty = "ultra";
+  let helpOn = false;
 
   const ticksG = document.getElementById('ticks');
   const nums12G = document.getElementById('nums12');
@@ -288,6 +349,7 @@
 
   const skipBtn = document.getElementById('skipBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const helpBtn = document.getElementById('helpBtn');
 
   const resultBox = document.getElementById('resultBox');
   const resultTitle = document.getElementById('resultTitle');
@@ -299,9 +361,18 @@
   const lvlHint = document.getElementById('lvlHint');
   const miniRule = document.getElementById('miniRule');
 
+  // Explain elements
+  const explainWrap = document.getElementById('explainWrap');
+  const explainChip = document.getElementById('explainChip');
+  const ex1 = document.getElementById('ex1');
+  const ex2 = document.getElementById('ex2');
+  const ex3 = document.getElementById('ex3');
+  const ex4 = document.getElementById('ex4');
+
   let currentIndex = 1;
   let score = 0;
-  let currentCorrect = null; // minutes since midnight
+  let currentCorrect = null;       // minutes since midnight
+  let currentCorrectLabel = null;  // STABIL "betűs / opció" címke az adott feladathoz
   let locked = false;
   let lastTimes = [];
 
@@ -318,7 +389,6 @@
       const isHour = i % 5 === 0;
       const rOuter = 44;
       const rInner = isHour ? 37.2 : 40.3;
-
       const p1 = polar(50, 50, rOuter, angle);
       const p2 = polar(50, 50, rInner, angle);
 
@@ -358,34 +428,35 @@
   }
   function fmtHHMM(h, m){ return `${pad2(h)}:${pad2(m)}`; }
 
-  // Hungarian "clock speech" for quarters
-  // 00 => "X óra" OR "pontban X óra" (random)
-  // 15 => "negyed (X+1)"
-  // 30 => "fél (X+1)"
-  // 45 => "háromnegyed (X+1)"
+  function allowedMinutesForLevel(){
+    if (difficulty === "hard") return null;
+    return [0, 15, 30, 45];
+  }
+
+  // Spoken Hungarian time for ultra (00/15/30/45)
   function huSpokenTime(h24, m){
-    // use 12-hour values for the spoken form
     let h12 = h24 % 12; if (h12 === 0) h12 = 12;
-    let next = (h12 % 12) + 1; // next hour in 12h
+    let next = (h12 % 12) + 1;
 
     if (m === 0) {
-      // random variants for whole hour
+      // (marad a random változatosság, DE a feladaton belül stabilan elmentjük)
       const variants = [
         `${h12} óra`,
-        `pontban ${h12} óra`
+        `pontban ${h12} óra`,
+        `${h12} óra pontosan`
       ];
       return variants[randInt(0, variants.length - 1)];
     }
     if (m === 15) return `negyed ${next}`;
     if (m === 30) return `fél ${next}`;
     if (m === 45) return `háromnegyed ${next}`;
-    // fallback (should not happen in ultra)
     return `${h12} óra ${m} perc`;
   }
 
-  function allowedMinutesForLevel(){
-    if (difficulty === "hard") return null;
-    return [0, 15, 30, 45];
+  // numeric “X óra Y perc” (12h) for optional mixing in ultra
+  function huNumericWords12(h24, m){
+    let h12 = h24 % 12; if (h12 === 0) h12 = 12;
+    return `${h12} óra ${m} perc`;
   }
 
   function randomTimeByDifficulty() {
@@ -397,16 +468,24 @@
     return toMinutes(h, m);
   }
 
-  function displayLabelForAnswer(totalMin){
+  function labelForAnswer(totalMin){
     const {h, m} = fromMinutes(totalMin);
     if (difficulty === "ultra") return huSpokenTime(h, m);
     return fmtHHMM(h, m);
   }
 
+  // Ez adja a "betűs" sort a magyarázathoz (kérésed szerint az A/B/C logikáját használja ULTRA-nál)
+  function labelForExplainSpoken(totalMin){
+    if (difficulty === "ultra") return currentCorrectLabel || labelForAnswer(totalMin);
+    // alap/nehéz: kérted "betűvel" – itt a jól érthető „H óra M perc” formát mutatjuk
+    const {h, m} = fromMinutes(totalMin);
+    return `${h} óra ${m} perc`;
+  }
+
   function makeOptions(correctMin) {
     const set = new Set([correctMin]);
 
-    const deltasUltra = [15, 30, 45, 60, 75]; // keep it simple
+    const deltasUltra = [15, 30, 45, 60, 75];
     const deltasEasy  = [15, 30, 45, 60, 75, 90];
     const deltasHard  = [1,2,3,4,5,7,8,9,10,12,15,20,25,30,35,40,45,50,55];
 
@@ -415,10 +494,9 @@
     while (set.size < 3) {
       const d = deltas[randInt(0, deltas.length - 1)];
       const sign = Math.random() < 0.5 ? -1 : 1;
+      const cand = correctMin + sign * d;
 
-      let cand = correctMin + sign * d;
       const { h, m } = fromMinutes(cand);
-
       const allowed = allowedMinutesForLevel();
       if (allowed && !allowed.includes(m)) continue;
 
@@ -437,12 +515,47 @@
   function setClockTo(totalMin) {
     const {h, m} = fromMinutes(totalMin);
     const h12 = h % 12;
-
     const minAngle = m * 6;
     const hourAngle = (h12 * 30) + (m * 0.5);
-
     hourHand.setAttribute('transform', `rotate(${hourAngle} 50 50)`);
     minHand.setAttribute('transform', `rotate(${minAngle} 50 50)`);
+  }
+
+  // ---------- Explain logic ----------
+  function minuteExplain(m){
+    const base = Math.floor(m / 5) * 5;
+    const rest = m % 5;
+    if (m === 0) return `Nagymutató a 12-n: 0 perc (pontban).`;
+    if (rest === 0) return `Nagymutató: ${base} perc (${base/5}×5).`;
+    return `Nagymutató: ${base} perc + még ${rest} perc = ${m} perc.`;
+  }
+
+  function updateExplainPanel() {
+    if (!helpOn || currentCorrect == null) return;
+
+    const {h, m} = fromMinutes(currentCorrect);
+    const h12 = (h % 12) || 12;
+    const between = (m === 0) ? `${h12} órán áll` : `${h12} után áll (megy a következő felé)`;
+
+    ex1.textContent = `1) Perc: ${minuteExplain(m)}`;
+    ex2.textContent = `2) Óra: a kismutató ${between}.`;
+    ex3.textContent = (h >= 13)
+      ? `3) Délután: ${h12} + 12 = ${h} → ezért ${h} óra.`
+      : `3) Délelőtt: nincs +12 (marad ${h} óra).`;
+
+    const spokenLine = labelForExplainSpoken(currentCorrect); // <-- EZ az új "betűvel" sor
+    ex4.innerHTML = `
+      ✅ Eredmény: <b>${h} óra ${m} perc</b> (${fmtHHMM(h,m)})<br>
+      📝 Betűvel: <b>${spokenLine}</b>
+    `;
+  }
+
+  function setHelp(on){
+    helpOn = on;
+    explainWrap.classList.toggle('visible', helpOn);
+    explainChip.textContent = helpOn ? 'bekapcsolva' : 'kikapcsolva';
+    helpBtn.textContent = helpOn ? 'Magyarázat elrejtése' : 'Segítség / Magyarázat';
+    updateExplainPanel();
   }
 
   // ---------- UI ----------
@@ -503,16 +616,19 @@
     answersBox.innerHTML = '';
 
     currentCorrect = randomTimeByDifficulty();
+    currentCorrectLabel = labelForAnswer(currentCorrect); // <-- STABIL címke a feladatra (ez kell a magyarázat "betűvel" sorhoz)
     setClockTo(currentCorrect);
+
+    // update explanation content if it is enabled
+    updateExplainPanel();
 
     const options = makeOptions(currentCorrect);
     const labels = ['A', 'B', 'C'];
 
-    // In ULTRA: randomize if we show one option in numeric "X óra Y perc" style as well (variety)
-    // But requirement: "random dobja be betűvel is" -> ensure we sometimes include numeric too.
-    // We'll keep all 3 as spoken text, BUT 40% chance to convert one non-correct option to "X óra Y perc".
-    const randomizeMixed = (difficulty === "ultra" && Math.random() < 0.40);
-    const mixIndex = randomizeMixed ? randInt(0, 2) : -1;
+    // ULTRA: random mixing -> néha egy NEM helyes opció "2 óra 15 perc" lesz
+    // A helyes opció mindig "betűs" (pl. fél öt), és STABIL ugyanaz, mint a magyarázatban.
+    const mixNumeric = (difficulty === "ultra" && Math.random() < 0.45);
+    const mixIndex = mixNumeric ? randInt(0, 2) : -1;
 
     options.forEach((optMin, i) => {
       const btn = document.createElement('button');
@@ -521,13 +637,16 @@
       btn.dataset.value = String(optMin);
       btn.dataset.key = labels[i];
 
-      let labelText = displayLabelForAnswer(optMin);
+      let labelText = labelForAnswer(optMin);
 
-      if (difficulty === "ultra" && i === mixIndex) {
-        // numeric wording variant: "2 óra 15 perc"
+      // garantáljuk, hogy a helyes opció ugyanaz a szöveg legyen, mint a magyarázat "Betűvel" sora
+      if (optMin === currentCorrect) {
+        labelText = currentCorrectLabel;
+      }
+
+      if (difficulty === "ultra" && i === mixIndex && optMin !== currentCorrect) {
         const {h, m} = fromMinutes(optMin);
-        let h12 = h % 12; if (h12 === 0) h12 = 12;
-        labelText = `${h12} óra ${m} perc`;
+        labelText = huNumericWords12(h, m); // "2 óra 15 perc"
       }
 
       btn.innerHTML = `<span><b>${labels[i]}.</b> ${labelText}</span><span class="kbd">${labels[i]}</span>`;
@@ -552,7 +671,8 @@
       b.disabled = true;
     });
 
-    const correctLabel = displayLabelForAnswer(currentCorrect);
+    // helyes címke STABIL legyen (ne generáljon új random változatot)
+    const correctLabel = currentCorrectLabel ?? labelForAnswer(currentCorrect);
 
     if (correct) {
       score += 1;
@@ -566,7 +686,7 @@
       chosen: chosenMin,
       correct,
       answerLabel: correctLabel,
-      chosenLabel: displayLabelForAnswer(chosenMin),
+      chosenLabel: labelForAnswer(chosenMin),
     });
 
     setTimeout(() => {
@@ -601,12 +721,13 @@
     restart();
   }
 
-  // keyboard shortcuts: A/B/C + 0/1/2
+  // keyboard shortcuts: A/B/C + 0/1/2 + H (help)
   function onKey(e) {
     const key = (e.key || '').toUpperCase();
     if (key === '0') { setDifficulty('ultra'); return; }
     if (key === '1') { setDifficulty('easy'); return; }
     if (key === '2') { setDifficulty('hard'); return; }
+    if (key === 'H') { setHelp(!helpOn); return; }
 
     if (resultBox.style.display === 'block') return;
     if (!['A','B','C'].includes(key)) return;
@@ -616,14 +737,17 @@
     if (btn) btn.click();
   }
 
-  // Init
+  // init
   buildFace();
   updateDifficultyUI();
+  setHelp(false);
   renderQuestion();
 
   window.addEventListener('keydown', onKey);
   skipBtn.addEventListener('click', rerollSame);
   restartBtn.addEventListener('click', restart);
+  helpBtn.addEventListener('click', () => setHelp(!helpOn));
+
   lvlUltraBtn.addEventListener('click', () => setDifficulty('ultra'));
   lvlEasyBtn.addEventListener('click', () => setDifficulty('easy'));
   lvlHardBtn.addEventListener('click', () => setDifficulty('hard'));
