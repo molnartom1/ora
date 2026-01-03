@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hagyományos óra gyakorló (3 nehézség, 5 feladat)</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --muted:#8ea0c2;
+      --text:#e9f0ff;
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+      --radius:18px;
+
+      --ok:#34d399;
+      --bad:#fb7185;
+
+      --tick: rgba(233,240,255,.14);
+      --tickStrong: rgba(233,240,255,.30);
+      --num12: rgba(233,240,255,.94);
+
+      --handHour: rgba(233,240,255,.92);
+      --handMin: rgba(110,231,255,.95);
+      --handShadow: rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(110,231,255,.12), transparent 60%),
+        radial-gradient(900px 600px at 85% 25%, rgba(167,139,250,.10), transparent 55%),
+        linear-gradient(180deg, #070c16, var(--bg));
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+    .wrap{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:18px;
+    }
+    @media (max-width: 860px){ .wrap{grid-template-columns:1fr} }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .head{
+      padding:18px 18px 12px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.12);
+    }
+    .title{display:flex;flex-direction:column;gap:10px}
+    .title h1{font-size:18px;margin:0;letter-spacing:.2px}
+    .title p{margin:0;color:var(--muted);font-size:13px;line-height:1.35}
+    .pill{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 10px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color:var(--muted);
+      font-size:12px;white-space:nowrap;height:fit-content;
+    }
+    .pill b{color:var(--text); font-weight:800}
+
+    .levelRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .seg{
+      display:inline-flex;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+      border-radius:999px;
+      overflow:hidden;
+    }
+    .seg button{
+      appearance:none;border:0;background:transparent;color:var(--muted);
+      padding:8px 10px;cursor:pointer;font-weight:800;font-size:12px;
+      letter-spacing:.2px;transition: background .2s ease, color .2s ease;
+    }
+    .seg button.active{
+      color:var(--text);
+      background: linear-gradient(90deg, rgba(110,231,255,.20), rgba(167,139,250,.20));
+    }
+
+    .grid{padding:18px;display:grid;grid-template-columns:1fr;gap:14px}
+    .clockBox{display:flex;align-items:center;justify-content:center;padding:10px 0 4px}
+    .clock{
+      width:min(420px, 92vw);
+      aspect-ratio: 1/1;
+      border-radius:50%;
+      position:relative;
+      overflow:hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.55);
+      border:1px solid rgba(255,255,255,.10);
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.10), rgba(255,255,255,.02) 55%, rgba(0,0,0,.22) 100%),
+        linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    }
+    .clock::after{
+      content:"";
+      position:absolute; inset:-20%;
+      background: radial-gradient(800px 420px at 30% 20%, rgba(255,255,255,.10), transparent 50%);
+      transform: rotate(-12deg);
+      pointer-events:none;
+      mix-blend-mode: screen;
+      opacity:.65;
+    }
+    .clock svg{width:100%;height:100%;display:block}
+    .hint{text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
+
+    .qCard{padding:18px;display:flex;flex-direction:column;gap:14px}
+    .qTop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .qTop .big{font-size:14px;color:var(--muted)}
+    .qTop .big b{color:var(--text)}
+    .progress{
+      height:10px;border-radius:999px;background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.08);overflow:hidden
+    }
+    .bar{
+      height:100%;width:0%;
+      background: linear-gradient(90deg, rgba(110,231,255,.95), rgba(167,139,250,.95));
+      border-radius:999px;transition: width .35s ease
+    }
+    .question{font-size:18px;margin:2px 0 4px;line-height:1.25}
+    .answers{display:grid;grid-template-columns:1fr;gap:10px}
+    .btn{
+      width:100%;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      padding:12px;
+      border-radius:14px;
+      cursor:pointer;
+      text-align:left;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      transition: transform .06s ease, background .2s ease, border-color .2s ease;
+      user-select:none;
+    }
+    .btn:hover{background: rgba(255,255,255,.07)}
+    .btn:active{transform: translateY(1px)}
+    .btn[disabled]{opacity:.75; cursor:not-allowed}
+    .kbd{
+      font-size:12px;color:var(--muted);
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      padding:4px 8px;border-radius:999px;min-width:46px;text-align:center
+    }
+    .btn.ok{border-color: rgba(52,211,153,.6);background: rgba(52,211,153,.10)}
+    .btn.bad{border-color: rgba(251,113,133,.6);background: rgba(251,113,133,.10)}
+    .note{min-height:22px;font-size:13px;color:var(--muted)}
+    .footerRow{
+      display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+      margin-top:2px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px
+    }
+    .mini{color:var(--muted);font-size:12px}
+    .action{display:flex;gap:10px;flex-wrap:wrap}
+    .ghost,.primary{
+      border-radius:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.10);
+      cursor:pointer;font-weight:700;letter-spacing:.2px
+    }
+    .ghost{background: rgba(255,255,255,.03); color:var(--text)}
+    .primary{
+      background: linear-gradient(90deg, rgba(110,231,255,.22), rgba(167,139,250,.22));
+      color:var(--text);border-color: rgba(255,255,255,.14)
+    }
+
+    .result{display:none;padding:18px;border-top:1px solid rgba(255,255,255,.08);background: rgba(0,0,0,.12)}
+    .result h2{margin:0 0 6px;font-size:18px}
+    .result p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div class="title">
+          <h1>Hagyományos óra – gyakorló</h1>
+          <p>Óra számlap: <b>csak 1–12</b>. Nehézség: <b>Ultrakönnyű</b> (szöveg: „fél öt”, „negyed hét”…), <b>Alap</b> (00/15/30/45 – HH:MM), <b>Nehéz</b> (0–59 – HH:MM).</p>
+          <div class="levelRow">
+            <div class="seg" role="tablist" aria-label="Nehézség választó">
+              <button id="lvlUltra" class="active" type="button" role="tab" aria-selected="true">0) ULTRA</button>
+              <button id="lvlEasy" type="button" role="tab" aria-selected="false">1) ALAP</button>
+              <button id="lvlHard" type="button" role="tab" aria-selected="false">2) NEHÉZ</button>
+            </div>
+            <div class="pill" id="lvlHint">Ultra: egész / negyed / fél / háromnegyed (szöveges)</div>
+          </div>
+        </div>
+        <div class="pill">Pont: <b id="scorePill">0</b> / <b>5</b></div>
+      </div>
+
+      <div class="grid">
+        <div class="clockBox">
+          <div class="clock">
+            <svg viewBox="0 0 100 100" aria-label="Óra számlap">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="2"/>
+              <circle cx="50" cy="50" r="41.5" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="6"/>
+              <g id="ticks"></g>
+
+              <g id="nums12"
+                 font-family="inherit"
+                 font-size="6.6"
+                 font-weight="900"
+                 fill="var(--num12)"
+                 text-anchor="middle"
+                 dominant-baseline="middle"></g>
+
+              <g id="hands" style="filter: drop-shadow(0 6px 10px var(--handShadow));">
+                <line id="hourHand" x1="50" y1="50" x2="50" y2="28"
+                      stroke="var(--handHour)" stroke-width="3.8" stroke-linecap="round"/>
+                <line id="minHand" x1="50" y1="50" x2="50" y2="18"
+                      stroke="var(--handMin)" stroke-width="2.8" stroke-linecap="round"/>
+              </g>
+
+              <circle cx="50" cy="50" r="3.0" fill="rgba(233,240,255,.92)"/>
+              <circle cx="50" cy="50" r="1.2" fill="rgba(167,139,250,.95)"/>
+            </svg>
+          </div>
+        </div>
+        <div class="hint">Billentyűk: <b>A</b>, <b>B</b>, <b>C</b> • Szint: <b>0</b>/<b>1</b>/<b>2</b></div>
+      </div>
+
+      <div class="result" id="resultBox">
+        <h2 id="resultTitle">Eredmény</h2>
+        <p id="resultText"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="qCard">
+        <div class="qTop">
+          <div class="big">Feladat: <b id="idx">1</b> / <b>5</b></div>
+          <div class="big">Helyes: <b id="score">0</b></div>
+        </div>
+
+        <div class="progress"><div class="bar" id="bar"></div></div>
+
+        <div class="question">Mennyi az idő?</div>
+        <div class="answers" id="answers"></div>
+        <div class="note" id="note"></div>
+
+        <div class="footerRow">
+          <div class="mini" id="miniRule">Ultra: „negyed / fél / háromnegyed / egész” (szöveges)</div>
+          <div class="action">
+            <button class="ghost" id="skipBtn" type="button">Új idő (ugyanebben a feladatban)</button>
+            <button class="primary" id="restartBtn" type="button">Újrakezdés</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const TOTAL = 5;
+
+  // difficulty:
+  // "ultra" => only 00/15/30/45 + answers are Hungarian text ("fél öt", "negyed hét"...), sometimes "X óra"
+  // "easy"  => only 00/15/30/45 + answers HH:MM
+  // "hard"  => minutes 0..59     + answers HH:MM
+  let difficulty = "ultra";
+
+  const ticksG = document.getElementById('ticks');
+  const nums12G = document.getElementById('nums12');
+
+  const hourHand = document.getElementById('hourHand');
+  const minHand  = document.getElementById('minHand');
+
+  const answersBox = document.getElementById('answers');
+  const note = document.getElementById('note');
+
+  const idxEl = document.getElementById('idx');
+  const scoreEl = document.getElementById('score');
+  const scorePill = document.getElementById('scorePill');
+  const bar = document.getElementById('bar');
+
+  const skipBtn = document.getElementById('skipBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const resultBox = document.getElementById('resultBox');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultText = document.getElementById('resultText');
+
+  const lvlUltraBtn = document.getElementById('lvlUltra');
+  const lvlEasyBtn  = document.getElementById('lvlEasy');
+  const lvlHardBtn  = document.getElementById('lvlHard');
+  const lvlHint = document.getElementById('lvlHint');
+  const miniRule = document.getElementById('miniRule');
+
+  let currentIndex = 1;
+  let score = 0;
+  let currentCorrect = null; // minutes since midnight
+  let locked = false;
+  let lastTimes = [];
+
+  // ---------- geometry ----------
+  function polar(cx, cy, r, angleDeg) {
+    const a = (Math.PI / 180) * angleDeg;
+    return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) };
+  }
+
+  // ---------- face ----------
+  function buildFace() {
+    for (let i = 0; i < 60; i++) {
+      const angle = i * 6;
+      const isHour = i % 5 === 0;
+      const rOuter = 44;
+      const rInner = isHour ? 37.2 : 40.3;
+
+      const p1 = polar(50, 50, rOuter, angle);
+      const p2 = polar(50, 50, rInner, angle);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', p1.x);
+      line.setAttribute('y1', p1.y);
+      line.setAttribute('x2', p2.x);
+      line.setAttribute('y2', p2.y);
+      line.setAttribute('stroke', isHour ? 'rgba(233,240,255,.30)' : 'rgba(233,240,255,.12)');
+      line.setAttribute('stroke-width', isHour ? '1.25' : '.75');
+      line.setAttribute('stroke-linecap', 'round');
+      ticksG.appendChild(line);
+    }
+
+    const R12 = 31.5;
+    for (let n = 1; n <= 12; n++) {
+      const angle = n * 30;
+      const pos = polar(50, 50, R12, angle);
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', pos.x);
+      t.setAttribute('y', pos.y);
+      t.textContent = String(n);
+      nums12G.appendChild(t);
+    }
+  }
+
+  // ---------- time helpers ----------
+  const pad2 = (x) => String(x).padStart(2, '0');
+  const randInt = (min, max) => Math.floor(Math.random()*(max-min+1))+min;
+
+  function toMinutes(h24, m){ return h24 * 60 + m; }
+  function fromMinutes(totalMin){
+    totalMin = (totalMin % 1440 + 1440) % 1440;
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return { h, m };
+  }
+  function fmtHHMM(h, m){ return `${pad2(h)}:${pad2(m)}`; }
+
+  // Hungarian "clock speech" for quarters
+  // 00 => "X óra" OR "pontban X óra" (random)
+  // 15 => "negyed (X+1)"
+  // 30 => "fél (X+1)"
+  // 45 => "háromnegyed (X+1)"
+  function huSpokenTime(h24, m){
+    // use 12-hour values for the spoken form
+    let h12 = h24 % 12; if (h12 === 0) h12 = 12;
+    let next = (h12 % 12) + 1; // next hour in 12h
+
+    if (m === 0) {
+      // random variants for whole hour
+      const variants = [
+        `${h12} óra`,
+        `pontban ${h12} óra`
+      ];
+      return variants[randInt(0, variants.length - 1)];
+    }
+    if (m === 15) return `negyed ${next}`;
+    if (m === 30) return `fél ${next}`;
+    if (m === 45) return `háromnegyed ${next}`;
+    // fallback (should not happen in ultra)
+    return `${h12} óra ${m} perc`;
+  }
+
+  function allowedMinutesForLevel(){
+    if (difficulty === "hard") return null;
+    return [0, 15, 30, 45];
+  }
+
+  function randomTimeByDifficulty() {
+    const h = randInt(0, 23);
+    let m;
+    const allowed = allowedMinutesForLevel();
+    if (allowed) m = allowed[randInt(0, allowed.length - 1)];
+    else m = randInt(0, 59);
+    return toMinutes(h, m);
+  }
+
+  function displayLabelForAnswer(totalMin){
+    const {h, m} = fromMinutes(totalMin);
+    if (difficulty === "ultra") return huSpokenTime(h, m);
+    return fmtHHMM(h, m);
+  }
+
+  function makeOptions(correctMin) {
+    const set = new Set([correctMin]);
+
+    const deltasUltra = [15, 30, 45, 60, 75]; // keep it simple
+    const deltasEasy  = [15, 30, 45, 60, 75, 90];
+    const deltasHard  = [1,2,3,4,5,7,8,9,10,12,15,20,25,30,35,40,45,50,55];
+
+    const deltas = (difficulty === "ultra") ? deltasUltra : (difficulty === "easy") ? deltasEasy : deltasHard;
+
+    while (set.size < 3) {
+      const d = deltas[randInt(0, deltas.length - 1)];
+      const sign = Math.random() < 0.5 ? -1 : 1;
+
+      let cand = correctMin + sign * d;
+      const { h, m } = fromMinutes(cand);
+
+      const allowed = allowedMinutesForLevel();
+      if (allowed && !allowed.includes(m)) continue;
+
+      set.add(toMinutes(h, m));
+    }
+
+    const arr = Array.from(set);
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randInt(0, i);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ---------- hands ----------
+  function setClockTo(totalMin) {
+    const {h, m} = fromMinutes(totalMin);
+    const h12 = h % 12;
+
+    const minAngle = m * 6;
+    const hourAngle = (h12 * 30) + (m * 0.5);
+
+    hourHand.setAttribute('transform', `rotate(${hourAngle} 50 50)`);
+    minHand.setAttribute('transform', `rotate(${minAngle} 50 50)`);
+  }
+
+  // ---------- UI ----------
+  function setProgress() {
+    idxEl.textContent = currentIndex;
+    scoreEl.textContent = score;
+    scorePill.textContent = score;
+    bar.style.width = `${((currentIndex - 1) / TOTAL) * 100}%`;
+  }
+
+  function showResult() {
+    resultBox.style.display = 'block';
+    bar.style.width = `100%`;
+
+    const pct = Math.round((score / TOTAL) * 100);
+    resultTitle.textContent = `Kész! Eredmény: ${score} / ${TOTAL} (${pct}%)`;
+
+    const lines = lastTimes.map((x, i) => {
+      const mark = x.correct ? '✅' : '❌';
+      return `${mark} ${i + 1}. – helyes: ${x.answerLabel} (te: ${x.chosenLabel ?? '—'})`;
+    }).join(' • ');
+
+    const diffName = (difficulty === "ultra") ? "Ultrakönnyű" : (difficulty === "easy") ? "Alap" : "Nehéz";
+    resultText.textContent = `Nehézség: ${diffName} • ${lines}`;
+  }
+
+  function hideResult() {
+    resultBox.style.display = 'none';
+    resultTitle.textContent = 'Eredmény';
+    resultText.textContent = '';
+  }
+
+  function updateDifficultyUI() {
+    const isUltra = difficulty === "ultra";
+    const isEasy  = difficulty === "easy";
+    const isHard  = difficulty === "hard";
+
+    lvlUltraBtn.classList.toggle('active', isUltra);
+    lvlEasyBtn.classList.toggle('active', isEasy);
+    lvlHardBtn.classList.toggle('active', isHard);
+
+    lvlUltraBtn.setAttribute('aria-selected', isUltra ? 'true' : 'false');
+    lvlEasyBtn.setAttribute('aria-selected', isEasy ? 'true' : 'false');
+    lvlHardBtn.setAttribute('aria-selected', isHard ? 'true' : 'false');
+
+    const txt =
+      isUltra ? 'Ultra: szöveg (“fél öt”, “negyed hét”…), csak 00/15/30/45' :
+      isEasy  ? 'Alap: HH:MM, csak 00/15/30/45' :
+                'Nehéz: HH:MM, bármely perc (00–59)';
+
+    lvlHint.textContent = txt;
+    miniRule.textContent = txt;
+  }
+
+  function renderQuestion() {
+    locked = false;
+    note.textContent = '';
+    answersBox.innerHTML = '';
+
+    currentCorrect = randomTimeByDifficulty();
+    setClockTo(currentCorrect);
+
+    const options = makeOptions(currentCorrect);
+    const labels = ['A', 'B', 'C'];
+
+    // In ULTRA: randomize if we show one option in numeric "X óra Y perc" style as well (variety)
+    // But requirement: "random dobja be betűvel is" -> ensure we sometimes include numeric too.
+    // We'll keep all 3 as spoken text, BUT 40% chance to convert one non-correct option to "X óra Y perc".
+    const randomizeMixed = (difficulty === "ultra" && Math.random() < 0.40);
+    const mixIndex = randomizeMixed ? randInt(0, 2) : -1;
+
+    options.forEach((optMin, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.type = 'button';
+      btn.dataset.value = String(optMin);
+      btn.dataset.key = labels[i];
+
+      let labelText = displayLabelForAnswer(optMin);
+
+      if (difficulty === "ultra" && i === mixIndex) {
+        // numeric wording variant: "2 óra 15 perc"
+        const {h, m} = fromMinutes(optMin);
+        let h12 = h % 12; if (h12 === 0) h12 = 12;
+        labelText = `${h12} óra ${m} perc`;
+      }
+
+      btn.innerHTML = `<span><b>${labels[i]}.</b> ${labelText}</span><span class="kbd">${labels[i]}</span>`;
+      btn.addEventListener('click', () => choose(optMin));
+      answersBox.appendChild(btn);
+    });
+
+    setProgress();
+  }
+
+  function choose(chosenMin) {
+    if (locked) return;
+    locked = true;
+
+    const correct = (chosenMin === currentCorrect);
+    const all = [...answersBox.querySelectorAll('button')];
+
+    all.forEach(b => {
+      const v = Number(b.dataset.value);
+      if (v === currentCorrect) b.classList.add('ok');
+      if (v === chosenMin && v !== currentCorrect) b.classList.add('bad');
+      b.disabled = true;
+    });
+
+    const correctLabel = displayLabelForAnswer(currentCorrect);
+
+    if (correct) {
+      score += 1;
+      note.innerHTML = `✅ Helyes! (${correctLabel})`;
+    } else {
+      note.innerHTML = `❌ Nem egészen. A helyes: <b>${correctLabel}</b>`;
+    }
+
+    lastTimes.push({
+      answer: currentCorrect,
+      chosen: chosenMin,
+      correct,
+      answerLabel: correctLabel,
+      chosenLabel: displayLabelForAnswer(chosenMin),
+    });
+
+    setTimeout(() => {
+      if (currentIndex >= TOTAL) {
+        setProgress();
+        showResult();
+      } else {
+        currentIndex += 1;
+        renderQuestion();
+      }
+    }, 900);
+  }
+
+  function rerollSame() {
+    if (resultBox.style.display === 'block') return;
+    if (locked) return;
+    renderQuestion();
+  }
+
+  function restart() {
+    currentIndex = 1;
+    score = 0;
+    lastTimes = [];
+    locked = false;
+    hideResult();
+    renderQuestion();
+  }
+
+  function setDifficulty(newDiff) {
+    difficulty = newDiff;
+    updateDifficultyUI();
+    restart();
+  }
+
+  // keyboard shortcuts: A/B/C + 0/1/2
+  function onKey(e) {
+    const key = (e.key || '').toUpperCase();
+    if (key === '0') { setDifficulty('ultra'); return; }
+    if (key === '1') { setDifficulty('easy'); return; }
+    if (key === '2') { setDifficulty('hard'); return; }
+
+    if (resultBox.style.display === 'block') return;
+    if (!['A','B','C'].includes(key)) return;
+    if (locked) return;
+
+    const btn = [...answersBox.querySelectorAll('button')].find(b => b.dataset.key === key);
+    if (btn) btn.click();
+  }
+
+  // Init
+  buildFace();
+  updateDifficultyUI();
+  renderQuestion();
+
+  window.addEventListener('keydown', onKey);
+  skipBtn.addEventListener('click', rerollSame);
+  restartBtn.addEventListener('click', restart);
+  lvlUltraBtn.addEventListener('click', () => setDifficulty('ultra'));
+  lvlEasyBtn.addEventListener('click', () => setDifficulty('easy'));
+  lvlHardBtn.addEventListener('click', () => setDifficulty('hard'));
+})();
+</script>
+</body>
+</html>
